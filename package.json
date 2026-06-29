@@ -1,0 +1,30 @@
+{
+  "name": "zpdic-server",
+  "version": "1.0.0",
+  "description": "MCP server for ZpDIC API",
+  "main": "index.js",
+  "scripts": {
+    "api-test": "tsc && node ./build/api-test.js",
+    "build": "tsc && node ./build/index.js",
+    "client": "tsc && node ./build/client.js",
+    "inspector": "npx @modelcontextprotocol/inspector"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/express": "^2.0.0-alpha.3",
+    "@modelcontextprotocol/node": "^2.0.0-alpha.3",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "openai": "^6.44.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.9.4",
+    "typescript": "^6.0.3"
+  }
+}
