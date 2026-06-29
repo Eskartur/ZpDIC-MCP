@@ -6,7 +6,7 @@ import { getWordByWordNumber, searchWords, createNewWord, overwriteWord, deleteW
 import { webFormatDataInputSchema, webFormatDataOutputSchema, exampleSentenceSchema, queryParametersSchema } from "./schemas.js";
 // Create an MCP server
 const app = createMcpExpressApp({ host: "0.0.0.0", allowedHosts: ["localhost", "127.0.0.1", "poor-towns-wait.loca.lt"] });
-function registerZpDicTools(server) {
+function registerZpDicTools(server, rateLimiter) {
     server.registerTool("get_word_by_number", {
         description: "Retrieve a single word entry by the corresponding word number",
         inputSchema: {
@@ -19,7 +19,9 @@ function registerZpDicTools(server) {
             data: webFormatDataOutputSchema.optional().describe("Data of the word entry")
         }
     }, async ({ identifier, wordNumber }) => {
+        await rateLimiter.startApiCall();
         const apiResponse = await getWordByWordNumber(identifier, wordNumber);
+        await rateLimiter.finishApiCall();
         const result = {
             error: apiResponse.error,
             message: apiResponse.message,
@@ -49,7 +51,9 @@ function registerZpDicTools(server) {
             }).optional()
         }
     }, async ({ identifier, queryParameters }) => {
+        await rateLimiter.startApiCall();
         const apiResponse = await searchWords(identifier, convertQueryParameters(queryParameters));
+        await rateLimiter.finishApiCall();
         const result = {
             error: apiResponse.error,
             message: apiResponse.message,
@@ -80,7 +84,9 @@ function registerZpDicTools(server) {
             message: z.string().optional().describe("Message indicating the result of the operation"),
         }
     }, async ({ identifier, wordData }) => {
+        await rateLimiter.startApiCall();
         const apiResponse = await createNewWord(identifier, convertWordDataInput(wordData));
+        await rateLimiter.finishApiCall();
         const result = {
             error: apiResponse.error,
             message: apiResponse.error || `Word #${apiResponse.data?.number} created successfully`,
@@ -105,7 +111,9 @@ function registerZpDicTools(server) {
             message: z.string().optional().describe("Message indicating the result of the operation"),
         }
     }, async ({ identifier, wordNumber }) => {
+        await rateLimiter.startApiCall();
         const apiResponse = await deleteWord(identifier, wordNumber);
+        await rateLimiter.finishApiCall();
         const result = {
             error: apiResponse.error,
             message: apiResponse.error || `Word #${apiResponse.data?.number} deleted successfully`,
@@ -131,7 +139,9 @@ function registerZpDicTools(server) {
             message: z.string().optional().describe("Message indicating the result of the operation"),
         }
     }, async ({ identifier, wordNumber, wordData }) => {
+        await rateLimiter.startApiCall();
         const apiResponse = await overwriteWord(identifier, wordNumber, convertWordDataInput(wordData));
+        await rateLimiter.finishApiCall();
         const result = {
             error: apiResponse.error,
             message: apiResponse.error || `Word #${apiResponse.data?.number} overwritten successfully`,
@@ -157,7 +167,9 @@ function registerZpDicTools(server) {
             data: z.array(exampleSentenceSchema).optional().describe("List of retrieved example sentences. Note that the sentence data are not stored in the word data, and are read-only for the api.")
         }
     }, async ({ identifier, wordNumber }) => {
+        await rateLimiter.startApiCall();
         const apiResponse = await getWordByWordNumber(identifier, wordNumber);
+        await rateLimiter.finishApiCall();
         const result = {
             error: apiResponse.error,
             message: apiResponse.message,
@@ -173,6 +185,24 @@ function registerZpDicTools(server) {
         };
     });
 }
+class RateLimiter {
+    rateLimitQueue = [];
+    async startApiCall() {
+        if (this.rateLimitQueue.length >= 10) {
+            const limitTime = this.rateLimitQueue.shift();
+            if (limitTime === undefined) {
+                return;
+            }
+            const waitTime = limitTime + 60000 - Date.now();
+            console.error(`Rate limiter: waiting for ${waitTime} miliseconds`);
+            await new Promise(r => setTimeout(r, waitTime));
+        }
+    }
+    async finishApiCall() {
+        this.rateLimitQueue.push(Date.now());
+    }
+}
+const rateLimiter = new RateLimiter();
 // Sstart receiving messages on stdin and sending messages on stdout
 app.post('/mcp', async (req, res) => {
     // Stateless example: create a transport per request.
@@ -182,13 +212,13 @@ app.post('/mcp', async (req, res) => {
         name: "ZpDIC MCP Server",
         version: "1.0.0"
     });
-    registerZpDicTools(server);
+    registerZpDicTools(server, rateLimiter);
     await server.connect(transport);
     await transport.handleRequest(req, res, req.body);
 });
 const port = 6767;
 app.listen(port, () => {
-    console.log(`server running on http://localhost:${port}`);
+    console.error(`server running on http://localhost:${port}`);
 });
 // const transport = new StdioServerTransport();
 // server.connect(transport);

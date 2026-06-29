@@ -33,7 +33,7 @@ class MCPClient {
             });
         });
         // 1. Create messages that's input for the LLM
-        const prompt = "Dictionary id: 8529; delete the word florvex";
+        const prompt = "Dictionary id: 8529; create 20 random words";
         const messages = [
             {
                 role: "user",

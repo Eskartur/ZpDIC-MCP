@@ -1,6 +1,6 @@
 import dotenv from "dotenv";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 const ZPDIC_API_KEY = process.env.ZPDIC_API_KEY;
 
@@ -107,7 +107,7 @@ interface QueryParameters {
     limit?: number;
 }
 
-export async function getWordByWordNumber(identifier: string, wordNumber: number): Promise<ApiResponse<WordWithExamples>> {
+export async function getWordByWordNumber(identifier: string, wordNumber: number, isRetry: boolean = false): Promise<ApiResponse<WordWithExamples>> {
     const response = await fetch(`https://zpdic.ziphil.com/api/v1/dictionary/${identifier}/word/${wordNumber}`, {
         method: 'GET',
         headers: {
@@ -118,6 +118,12 @@ export async function getWordByWordNumber(identifier: string, wordNumber: number
     const status = response.status;
     const responseJson = await response.json();
     if (status !== 200) {
+        if (status === 429 && !isRetry) {
+            const retryAfterSeconds = Number(response.headers.get("retry-after"));
+            console.error(`rate limit exceeded, retrying after ${retryAfterSeconds} seconds`);
+            await new Promise(r => setTimeout(r, 1000 * retryAfterSeconds));
+            return await getWordByWordNumber(identifier, wordNumber, true);
+        }
         return { error: responseJson.error, message: responseJson.message, data: undefined };
     } else {
         return { error: undefined, message: undefined, data: responseJson.word as WordWithExamples };
@@ -192,7 +198,7 @@ export function convertQueryParameters( // MCP semantics to ZpDic API names
 }
 
 
-export async function searchWords(identifier: string, queryParameters: QueryParameters): Promise<ApiResponse<WordSearchResult>> {
+export async function searchWords(identifier: string, queryParameters: QueryParameters, isRetry: boolean = false): Promise<ApiResponse<WordSearchResult>> {
     const queryString = new URLSearchParams(normalizeQueryParameters(queryParameters) as any).toString();
     const response = await fetch(`https://zpdic.ziphil.com/api/v1/dictionary/${identifier}/words?${queryString}`, {
         method: 'GET',
@@ -205,13 +211,19 @@ export async function searchWords(identifier: string, queryParameters: QueryPara
     const responseJson = await response.json();
     console.error(responseJson);
     if (status !== 200) {
+        if (status === 429 && !isRetry) {
+            const retryAfterSeconds = Number(response.headers.get("retry-after"));
+            console.error(`rate limit exceeded, retrying after ${retryAfterSeconds} seconds`);
+            await new Promise(r => setTimeout(r, 1000 * retryAfterSeconds));
+            return await searchWords(identifier, queryParameters, true);
+        }
         return { error: responseJson.error, message: responseJson.message, data: undefined };
     } else {
         return { error: undefined, message: undefined, data: responseJson as WordSearchResult };
     }
 }
 
-export async function createNewWord(identifier: string, wordData: EditableWord): Promise<ApiResponse<Word>> {
+export async function createNewWord(identifier: string, wordData: EditableWord, isRetry: boolean = false): Promise<ApiResponse<Word>> {
     const response = await fetch(`https://zpdic.ziphil.com/api/v1/dictionary/${identifier}/word`, {
         method: 'POST',
         headers: {
@@ -222,14 +234,20 @@ export async function createNewWord(identifier: string, wordData: EditableWord):
     });
     const status = response.status;
     const responseJson = await response.json();
-    if (status !== 200 && status !== 201) {
+    if (status !== 201) {
+        if (status === 429 && !isRetry) {
+            const retryAfterSeconds = Number(response.headers.get("retry-after"));
+            console.error(`rate limit exceeded, retrying after ${retryAfterSeconds} seconds`);
+            await new Promise(r => setTimeout(r, 1000 * retryAfterSeconds));
+            return await createNewWord(identifier, wordData, true);
+        }
         return { error: responseJson.error, message: responseJson.message, data: undefined };
     } else {
         return { error: undefined, message: undefined, data: responseJson.word as Word };
     }
 }
 
-export async function overwriteWord(identifier: string, wordNumber: number, wordData: EditableWord): Promise<ApiResponse<Word>> {
+export async function overwriteWord(identifier: string, wordNumber: number, wordData: EditableWord, isRetry: boolean = false): Promise<ApiResponse<Word>> {
     const response = await fetch(`https://zpdic.ziphil.com/api/v1/dictionary/${identifier}/word/${wordNumber}`, {
         method: 'PUT',
         headers: {
@@ -240,14 +258,20 @@ export async function overwriteWord(identifier: string, wordNumber: number, word
     });
     const status = response.status;
     const responseJson = await response.json();
-    if (status !== 200 && status !== 201) {
+    if (status !== 200) {
+        if (status === 429 && !isRetry) {
+            const retryAfterSeconds = Number(response.headers.get("retry-after"));
+            console.error(`rate limit exceeded, retrying after ${retryAfterSeconds} seconds`);
+            await new Promise(r => setTimeout(r, 1000 * retryAfterSeconds));
+            return await overwriteWord(identifier, wordNumber, wordData, true);
+        }
         return { error: responseJson.error, message: responseJson.message, data: undefined };
     } else {
         return { error: undefined, message: undefined, data: responseJson.word as Word };
     }
 }
 
-export async function deleteWord(identifier: string, wordNumber: number): Promise<ApiResponse<Word>> {
+export async function deleteWord(identifier: string, wordNumber: number, isRetry: boolean = false): Promise<ApiResponse<Word>> {
     const response = await fetch(`https://zpdic.ziphil.com/api/v1/dictionary/${identifier}/word/${wordNumber}`, {
         method: 'DELETE',
         headers: {
@@ -257,7 +281,13 @@ export async function deleteWord(identifier: string, wordNumber: number): Promis
     });
     const status = response.status;
     const responseJson = await response.json();
-    if (status !== 200 && status !== 201) {
+    if (status !== 200) {
+        if (status === 429 && !isRetry) {
+            const retryAfterSeconds = Number(response.headers.get("retry-after"));
+            console.error(`rate limit exceeded, retrying after ${retryAfterSeconds} seconds`);
+            await new Promise(r => setTimeout(r, 1000 * retryAfterSeconds));
+            return await deleteWord(identifier, wordNumber, true);
+        }
         return { error: responseJson.error, message: responseJson.message, data: undefined };
     } else {
         return { error: undefined, message: undefined, data: responseJson.word as Word };
