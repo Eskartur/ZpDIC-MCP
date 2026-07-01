@@ -15,7 +15,7 @@ ChatGPT から ZpDIC API を使用できるようにする MCP server です。
 この repository を clone し、必要なパッケージをインストールします：
 
 ```sh
-git clone <repository-url>
+git clone https://github.com/Eskartur/ZpDIC-MCP.git
 cd zpdic-mcp
 npm install
 ```

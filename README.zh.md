@@ -15,7 +15,7 @@
 複製這個 repository，並安裝需要的套件：
 
 ```sh
-git clone <repository-url>
+git clone https://github.com/Eskartur/ZpDIC-MCP.git
 cd zpdic-mcp
 npm install
 ```

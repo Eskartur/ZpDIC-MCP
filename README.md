@@ -15,7 +15,7 @@ An MCP server that allows ChatGPT to use the ZpDIC API.
 Clone this repository and install the dependencies:
 
 ```sh
-git clone <repository-url>
+git clone https://github.com/Eskartur/ZpDIC-MCP.git
 cd zpdic-mcp
 npm install
 ```
