@@ -1,14 +1,20 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createMcpExpressApp } from '@modelcontextprotocol/express';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import { z } from "zod";
 import { getWordByWordNumber, searchWords, createNewWord, overwriteWord, deleteWord, convertWordDataInput, convertWordDataOutput, convertQueryParameters, convertExamplesOutput } from "./zpdic.js";
 import { webFormatDataInputSchema, webFormatDataOutputSchema, exampleSentenceSchema, queryParametersSchema } from "./schemas.js";
 import { Request, Response } from 'express';
+import ngrok from '@ngrok/ngrok';
+
+// Create an ngrok tunnel to expose the local server to the internet
+const forwarder = await ngrok.forward({
+    addr: "localhost:6767",
+    authtoken_from_env: true,
+});
 
 // Create an MCP server
-const app = createMcpExpressApp({ host: "0.0.0.0", allowedHosts: ["localhost", "127.0.0.1", "poor-towns-wait.loca.lt"]});
+const app = createMcpExpressApp({ host: "0.0.0.0", allowedHosts: ["localhost", "127.0.0.1", forwarder.url()?.slice(8) || ""] });
 
 function registerZpDicTools(server: McpServer, rateLimiter: RateLimiter): void {
     server.registerTool(
@@ -72,11 +78,11 @@ function registerZpDicTools(server: McpServer, rateLimiter: RateLimiter): void {
                 error: apiResponse.error,
                 message: apiResponse.message,
                 data: apiResponse.data ?
-                {
-                    words: apiResponse.data.words.map(wordData => convertWordDataOutput(wordData)),
-                    total: apiResponse.data.total
-                }
-                : undefined
+                    {
+                        words: apiResponse.data.words.map(wordData => convertWordDataOutput(wordData)),
+                        total: apiResponse.data.total
+                    }
+                    : undefined
             };
             return {
                 content: [{
@@ -225,9 +231,8 @@ function registerZpDicTools(server: McpServer, rateLimiter: RateLimiter): void {
     );
 }
 
-class RateLimiter
-{
-    private rateLimitQueue : number[] = [];
+class RateLimiter {
+    private rateLimitQueue: number[] = [];
 
     async startApiCall() {
         if (this.rateLimitQueue.length >= 10) {
@@ -249,11 +254,8 @@ class RateLimiter
 
 const rateLimiter = new RateLimiter();
 
-// Sstart receiving messages on stdin and sending messages on stdout
-
 app.post('/mcp', async (req: Request, res: Response) => {
-    // Stateless example: create a transport per request.
-    // For stateful mode (sessions), keep a transport instance around and reuse it.
+    // Stateless mode: create a transport per request
     const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
 
     const server = new McpServer({
@@ -270,8 +272,6 @@ app.post('/mcp', async (req: Request, res: Response) => {
 const port = 6767;
 
 app.listen(port, () => {
-    console.error(`server running on http://localhost:${port}`);
+    console.error(`Server running on http://localhost:${port}`);
+    console.error(`MCP available at: ${forwarder.url()}/mcp`);
 });
-
-// const transport = new StdioServerTransport();
-// server.connect(transport);

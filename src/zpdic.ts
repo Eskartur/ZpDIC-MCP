@@ -209,7 +209,6 @@ export async function searchWords(identifier: string, queryParameters: QueryPara
     });
     const status = response.status;
     const responseJson = await response.json();
-    console.error(responseJson);
     if (status !== 200) {
         if (status === 429 && !isRetry) {
             const retryAfterSeconds = Number(response.headers.get("retry-after"));

@@ -4,8 +4,14 @@ import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import { z } from "zod";
 import { getWordByWordNumber, searchWords, createNewWord, overwriteWord, deleteWord, convertWordDataInput, convertWordDataOutput, convertQueryParameters, convertExamplesOutput } from "./zpdic.js";
 import { webFormatDataInputSchema, webFormatDataOutputSchema, exampleSentenceSchema, queryParametersSchema } from "./schemas.js";
+import ngrok from '@ngrok/ngrok';
+// Create an ngrok tunnel to expose the local server to the internet
+const forwarder = await ngrok.forward({
+    addr: "localhost:6767",
+    authtoken_from_env: true,
+});
 // Create an MCP server
-const app = createMcpExpressApp({ host: "0.0.0.0", allowedHosts: ["localhost", "127.0.0.1", "poor-towns-wait.loca.lt"] });
+const app = createMcpExpressApp({ host: "0.0.0.0", allowedHosts: ["localhost", "127.0.0.1", forwarder.url()?.slice(8) || ""] });
 function registerZpDicTools(server, rateLimiter) {
     server.registerTool("get_word_by_number", {
         description: "Retrieve a single word entry by the corresponding word number",
@@ -194,6 +200,8 @@ class RateLimiter {
                 return;
             }
             const waitTime = limitTime + 60000 - Date.now();
+            if (waitTime <= 0)
+                return;
             console.error(`Rate limiter: waiting for ${waitTime} miliseconds`);
             await new Promise(r => setTimeout(r, waitTime));
         }
@@ -203,10 +211,8 @@ class RateLimiter {
     }
 }
 const rateLimiter = new RateLimiter();
-// Sstart receiving messages on stdin and sending messages on stdout
 app.post('/mcp', async (req, res) => {
-    // Stateless example: create a transport per request.
-    // For stateful mode (sessions), keep a transport instance around and reuse it.
+    // Stateless mode: create a transport per request
     const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     const server = new McpServer({
         name: "ZpDIC MCP Server",
@@ -218,7 +224,6 @@ app.post('/mcp', async (req, res) => {
 });
 const port = 6767;
 app.listen(port, () => {
-    console.error(`server running on http://localhost:${port}`);
+    console.error(`Server running on http://localhost:${port}`);
+    console.error(`MCP available at: ${forwarder.url()}/mcp`);
 });
-// const transport = new StdioServerTransport();
-// server.connect(transport);

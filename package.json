@@ -4,9 +4,7 @@
   "description": "MCP server for ZpDIC API",
   "main": "index.js",
   "scripts": {
-    "api-test": "tsc && node ./build/api-test.js",
-    "build": "tsc && node ./build/index.js",
-    "client": "tsc && node ./build/client.js",
+    "start": "tsc && node ./build/index.js",
     "inspector": "npx @modelcontextprotocol/inspector"
   },
   "keywords": [],
@@ -17,6 +15,7 @@
     "@modelcontextprotocol/express": "^2.0.0-alpha.3",
     "@modelcontextprotocol/node": "^2.0.0-alpha.3",
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "@ngrok/ngrok": "^1.7.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "openai": "^6.44.0",
